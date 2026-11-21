@@ -1,5 +1,6 @@
 use clap::Parser;
 use indexmap::IndexMap;
+use openapi_model_generator::generator::Generator;
 use openapi_model_generator::{Error, Result, cli::Args, generator, parser};
 use openapiv3::OpenAPI;
 use std::fs;
@@ -157,44 +158,33 @@ fn main() -> Result<()> {
 
     let (models, requests, responses, routes) = parser::parse_openapi(&openapi)?;
 
-    let rust_code = generator::generate_models(
-        &models,
-        &requests,
-        &responses,
-        &models_to_skip,
-        &type_name_replacements,
-    )?;
+    let generator = Generator {
+        models,
+        requests,
+        responses,
+        routes,
+        models_to_skip,
+        type_name_replacements,
+    };
+
+    let rust_code = generator.generate_models()?;
     let output_models_path = args.output.join("models.rs");
     fs::write(&output_models_path, rust_code.trim())?;
 
-    let rust_routes = generator::generate_routes(&routes, &type_name_replacements)?;
+    let rust_routes = generator.generate_routes()?;
     let output_routes_path = args.output.join("routes.rs");
     fs::write(&output_routes_path, rust_routes.trim())?;
 
-    let rust_lib = generator::generate_lib()?;
+    let rust_lib = generator.generate_lib()?;
     let output_lib_path = args.output.join("mod.rs");
     fs::write(&output_lib_path, rust_lib.trim())?;
 
     // let rust_lib = generator::g()?;
-    let tests = generator::generate_tests(
-        &models,
-        &requests,
-        &responses,
-        &routes,
-        &models_to_skip,
-        &type_name_replacements,
-    )?;
+    let tests = generator.generate_tests()?;
     let output_lib_path = args.output.join("tests.rs");
     fs::write(&output_lib_path, tests.trim())?;
 
-    let readme = generator::generate_readme(
-        &models,
-        &requests,
-        &responses,
-        &routes,
-        &models_to_skip,
-        &type_name_replacements,
-    )?;
+    let readme = generator.generate_readme()?;
     let output_lib_path = args.output.join("README.md");
     fs::write(&output_lib_path, readme.trim())?;
 
