@@ -1540,8 +1540,7 @@ mod tests {
         }))
         .expect("Failed to deserialize OpenAPI spec");
 
-        let (models, _, _, _) =
-            parse_openapi(&openapi_spec).expect("Failed to parse OpenAPI spec");
+        let (models, _, _, _) = parse_openapi(&openapi_spec).expect("Failed to parse OpenAPI spec");
 
         // Find Post model
         let post_model = models.iter().find(|m| m.name() == "Post");
@@ -1597,8 +1596,7 @@ mod tests {
         }))
         .expect("Failed to deserialize OpenAPI spec");
 
-        let (models, _, _, _) =
-            parse_openapi(&openapi_spec).expect("Failed to parse OpenAPI spec");
+        let (models, _, _, _) = parse_openapi(&openapi_spec).expect("Failed to parse OpenAPI spec");
 
         // Find Person model
         let person_model = models.iter().find(|m| m.name() == "Person");
@@ -1665,8 +1663,7 @@ mod tests {
         }))
         .expect("Failed to deserialize OpenAPI spec");
 
-        let (models, _, _, _) =
-            parse_openapi(&openapi_spec).expect("Failed to parse OpenAPI spec");
+        let (models, _, _, _) = parse_openapi(&openapi_spec).expect("Failed to parse OpenAPI spec");
 
         // Verify that TypeAlias is created, not Struct
         let user_model = models.iter().find(|m| m.name() == "User");
@@ -1703,8 +1700,7 @@ mod tests {
         }))
         .expect("Failed to deserialize OpenAPI spec");
 
-        let (models, _, _, _) =
-            parse_openapi(&openapi_spec).expect("Failed to parse OpenAPI spec");
+        let (models, _, _, _) = parse_openapi(&openapi_spec).expect("Failed to parse OpenAPI spec");
 
         let status_model = models.iter().find(|m| m.name() == "Status");
         assert!(status_model.is_some(), "Expected Status model");
@@ -1736,8 +1732,7 @@ mod tests {
         }))
         .expect("Failed to deserialize OpenAPI spec");
 
-        let (models, _, _, _) =
-            parse_openapi(&openapi_spec).expect("Failed to parse OpenAPI spec");
+        let (models, _, _, _) = parse_openapi(&openapi_spec).expect("Failed to parse OpenAPI spec");
 
         let payment_model = models.iter().find(|m| m.name() == "Payment");
         assert!(payment_model.is_some(), "Expected Payment model");
@@ -1774,8 +1769,7 @@ mod tests {
         }))
         .expect("Failed to deserialize OpenAPI spec");
 
-        let (models, _, _, _) =
-            parse_openapi(&openapi_spec).expect("Failed to parse OpenAPI spec");
+        let (models, _, _, _) = parse_openapi(&openapi_spec).expect("Failed to parse OpenAPI spec");
 
         let user_model = models.iter().find(|m| m.name() == "User");
         assert!(user_model.is_some(), "Expected User model");
@@ -1810,8 +1804,7 @@ mod tests {
         }))
         .expect("Failed to deserialize OpenAPI spec");
 
-        let (models, _, _, _) =
-            parse_openapi(&openapi_spec).expect("Failed to parse OpenAPI spec");
+        let (models, _, _, _) = parse_openapi(&openapi_spec).expect("Failed to parse OpenAPI spec");
 
         let status_model = models.iter().find(|m| m.name() == "Status");
         assert!(status_model.is_some(), "Expected Status model");
@@ -1848,8 +1841,7 @@ mod tests {
         }))
         .expect("Failed to deserialize OpenAPI spec");
 
-        let (models, _, _, _) =
-            parse_openapi(&openapi_spec).expect("Failed to parse OpenAPI spec");
+        let (models, _, _, _) = parse_openapi(&openapi_spec).expect("Failed to parse OpenAPI spec");
 
         let user_model = models.iter().find(|m| m.name() == "User");
         assert!(user_model.is_some(), "Expected User model");
@@ -1887,8 +1879,7 @@ mod tests {
         }))
         .expect("Failed to deserialize OpenAPI spec");
 
-        let (models, _, _, _) =
-            parse_openapi(&openapi_spec).expect("Failed to parse OpenAPI spec");
+        let (models, _, _, _) = parse_openapi(&openapi_spec).expect("Failed to parse OpenAPI spec");
 
         let user_model = models.iter().find(|m| m.name() == "User");
         assert!(user_model.is_some());
@@ -1930,8 +1921,7 @@ mod tests {
         }))
         .expect("Failed to deserialize OpenAPI spec");
 
-        let (models, _, _, _) =
-            parse_openapi(&openapi_spec).expect("Failed to parse OpenAPI spec");
+        let (models, _, _, _) = parse_openapi(&openapi_spec).expect("Failed to parse OpenAPI spec");
 
         let document_model = models.iter().find(|m| m.name() == "Document");
         assert!(document_model.is_some(), "Expected Document model");
@@ -1980,8 +1970,7 @@ mod tests {
         }))
         .expect("Failed to deserialize OpenAPI spec");
 
-        let (models, _, _, _) =
-            parse_openapi(&openapi_spec).expect("Failed to parse OpenAPI spec");
+        let (models, _, _, _) = parse_openapi(&openapi_spec).expect("Failed to parse OpenAPI spec");
 
         let config_model = models.iter().find(|m| m.name() == "Configuration");
         assert!(config_model.is_some(), "Expected Configuration model");
@@ -2027,8 +2016,7 @@ mod tests {
         }))
         .expect("Failed to deserialize OpenAPI spec");
 
-        let (models, _, _, _) =
-            parse_openapi(&openapi_spec).expect("Failed to parse OpenAPI spec");
+        let (models, _, _, _) = parse_openapi(&openapi_spec).expect("Failed to parse OpenAPI spec");
 
         let product_model = models.iter().find(|m| m.name() == "Product");
         assert!(product_model.is_some(), "Expected Product model");
@@ -2073,8 +2061,7 @@ mod tests {
         }))
         .expect("Failed to deserialize OpenAPI spec");
 
-        let (models, _, _, _) =
-            parse_openapi(&openapi_spec).expect("Failed to parse OpenAPI spec");
+        let (models, _, _, _) = parse_openapi(&openapi_spec).expect("Failed to parse OpenAPI spec");
 
         let settings_model = models.iter().find(|m| m.name() == "Settings");
         assert!(settings_model.is_some(), "Expected Settings model");
@@ -2126,8 +2113,7 @@ mod tests {
         }))
         .expect("Failed to deserialize OpenAPI spec");
 
-        let (models, _, _, _) =
-            parse_openapi(&openapi_spec).expect("Failed to parse OpenAPI spec");
+        let (models, _, _, _) = parse_openapi(&openapi_spec).expect("Failed to parse OpenAPI spec");
 
         let model = models.iter().find(|m| m.name() == "ComplexModel");
         assert!(model.is_some(), "Expected ComplexModel model");

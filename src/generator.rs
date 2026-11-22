@@ -926,8 +926,7 @@ impl Generator {
             let param_value = param_values.get(rust_name.as_str()).map_or("???", |v| v);
             test_output.push_str(&format!(
                 "\t\t{}: \"{}\".to_string(),\n",
-                rust_name,
-                param_value
+                rust_name, param_value
             ));
         }
         test_output.push_str("\t\t..Default::default()\n");
@@ -943,7 +942,6 @@ impl Generator {
     }
 
     pub fn generate_readme(&self) -> Result<String> {
-
         let mut code = "```\n".to_string();
         code.push_str(&create_header());
         code.push_str("```\n");
