@@ -147,8 +147,6 @@ impl RouteModel {
             }
         }
 
-        dbg!(&response_schema);
-
         return RouteModel {
             path: path.to_string(),
             backup_name,

@@ -1,7 +1,7 @@
 use clap::Parser;
 use indexmap::IndexMap;
 use openapi_model_generator::generator::Generator;
-use openapi_model_generator::{Error, Result, cli::Args, generator, parser};
+use openapi_model_generator::{Error, Result, cli::Args, parser};
 use openapiv3::OpenAPI;
 use std::fs;
 use std::io;
@@ -57,10 +57,13 @@ pub fn create_output_dir(path: &PathBuf) -> Result<()> {
     }
 }
 
-pub fn get_models_to_skip(csv_path: &PathBuf) -> Result<Vec<String>> {
-    ensure_file_exists(csv_path, "Skip models csv")?;
+pub fn get_list_from_1col_csv(csv_path: Option<&PathBuf>, arg_name: &str) -> Result<Vec<String>> {
+    let Some(csv_path) = csv_path else {
+        return Ok(vec![]);
+    };
+    ensure_file_exists(csv_path, arg_name)?;
 
-    let mut models_to_skip: Vec<String> = vec![];
+    let mut list: Vec<String> = vec![];
     let expected_column_count = 1;
 
     let mut rdr = csv::ReaderBuilder::new()
@@ -79,19 +82,22 @@ pub fn get_models_to_skip(csv_path: &PathBuf) -> Result<Vec<String>> {
                 }
 
                 if let Some(model) = record.get(0) {
-                    models_to_skip.push(model.into());
+                    list.push(model.into());
                 }
             }
             Err(e) => return Err(Error::Csv(e)),
         }
     }
-    Ok(models_to_skip)
+    Ok(list)
 }
 
-pub fn get_model_name_replacements(csv_path: &PathBuf) -> Result<IndexMap<String, String>> {
-    ensure_file_exists(csv_path, "Model name replacements csv")?;
+pub fn get_map_from_2col_csv(csv_path: Option<&PathBuf>, arg_name: &str) -> Result<IndexMap<String, String>> {
+    let Some(csv_path) = csv_path else {
+        return Ok(IndexMap::new());
+    };
+    ensure_file_exists(csv_path, arg_name)?;
 
-    let mut model_name_replacements: IndexMap<String, String> = IndexMap::new();
+    let mut map: IndexMap<String, String> = IndexMap::new();
     let expected_column_count = 2;
 
     let mut rdr = csv::ReaderBuilder::new()
@@ -112,13 +118,13 @@ pub fn get_model_name_replacements(csv_path: &PathBuf) -> Result<IndexMap<String
                 if let Some(model) = record.get(0)
                     && let Some(replacement) = record.get(1)
                 {
-                    model_name_replacements.insert(model.into(), replacement.into());
+                    map.insert(model.into(), replacement.into());
                 }
             }
             Err(e) => return Err(Error::Csv(e)),
         }
     }
-    Ok(model_name_replacements)
+    Ok(map)
 }
 
 fn main() -> Result<()> {
@@ -134,19 +140,13 @@ fn main() -> Result<()> {
         std::process::exit(1);
     }
 
-    let mut models_to_skip: Vec<String> = vec![];
-    if let Some(skip_path) = args.skip_models_csv
-        && let Ok(to_skip) = get_models_to_skip(&skip_path)
-    {
-        models_to_skip = to_skip;
-    }
-
-    let mut type_name_replacements: IndexMap<String, String> = IndexMap::new();
-    if let Some(replace_path) = args.replace_models_csv
-        && let Ok(replacements) = get_model_name_replacements(&replace_path)
-    {
-        type_name_replacements = replacements;
-    }
+    let models_to_skip = get_list_from_1col_csv(args.skip_models_csv.as_ref(), "skip-models-csv")?;
+    let type_name_replacements = get_map_from_2col_csv(args.replace_models_csv.as_ref(), "replace-models-csv")?;
+    let tests_header = get_list_from_1col_csv(args.tests_header.as_ref(), "tests-header")?;
+    let test_params = get_map_from_2col_csv(args.test_parameters.as_ref(), "test-parameters")?;
+    let routes_header = get_list_from_1col_csv(args.routes_header.as_ref(), "routes-header")?;
+    let client_name = args.client_name;
+    let request_protocol = args.request_protocol;
 
     let content = fs::read_to_string(&args.input)?;
 
@@ -165,6 +165,11 @@ fn main() -> Result<()> {
         routes,
         models_to_skip,
         type_name_replacements,
+        tests_header,
+        test_params,
+        routes_header,
+        client_name,
+        request_protocol,
     };
 
     let rust_code = generator.generate_models()?;
@@ -179,7 +184,6 @@ fn main() -> Result<()> {
     let output_lib_path = args.output.join("mod.rs");
     fs::write(&output_lib_path, rust_lib.trim())?;
 
-    // let rust_lib = generator::g()?;
     let tests = generator.generate_tests()?;
     let output_lib_path = args.output.join("tests.rs");
     fs::write(&output_lib_path, tests.trim())?;

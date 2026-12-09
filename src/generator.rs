@@ -2,8 +2,7 @@ use std::sync::OnceLock;
 
 use indexmap::IndexMap;
 use openapiv3::{
-    Operation, Parameter, ParameterData, ParameterSchemaOrContent, ReferenceOr, Schema, SchemaData,
-    SchemaKind, StringType,
+    Parameter, ParameterData
 };
 
 use crate::{
@@ -540,13 +539,14 @@ impl Generator {
         // write fully clears the file, so i can only call it once
         let mut file_contents = "".to_string();
 
-        // todo: -> input
         file_contents.push_str("use reqwest::Method;\n");
         file_contents.push_str("use reqwest::header::HeaderMap;\n");
         file_contents.push_str("use reqwest::header::HeaderName;\n");
         file_contents.push_str("use reqwest::header::HeaderValue;\n\n");
-        file_contents.push_str("use crate::generated::models::*;\n");
-        file_contents.push_str("use crate::bird_client::BirdRequest;\n\n");
+        for line in self.routes_header.clone() {
+            file_contents.push_str(&format!("{line}\n"));
+        }
+        file_contents.push_str("\n");
 
         file_contents.push_str(&routes_output);
         Ok(file_contents)
@@ -554,12 +554,6 @@ impl Generator {
 
     pub fn generate_route_model(&self, route: &RouteModel) -> Result<String> {
         let mut route_output = String::new();
-
-        let mut path_param_names: Vec<String> = vec![];
-        let mut query_param_names: Vec<String> = vec![];
-        let mut qp_required = IndexMap::<String, bool>::new();
-        let mut param_descriptions = IndexMap::<String, String>::new();
-        let mut header_names: Vec<String> = vec![];
 
         let mut format_path = "".to_string();
         let mut in_param = false;
@@ -585,20 +579,33 @@ impl Generator {
             }
         }
 
+        let func_name = &route.backup_name;
+        let response_type = self
+            .type_name_replacements
+            .get(&route.response_schema)
+            .unwrap_or(&route.response_schema);
+
+        route_output.push_str(&format!("/// ## {}\n", route.summary));
+        route_output.push_str(&format!(
+            "/// {}\n",
+            route.description.replace("\n", "\n/// ")
+        ));
+
+        // dont derive default. we don't want to miss any args when adjusting the subcommand args
+        route_output.push_str(&format!("pub struct {} {{\n", func_name));
+
+        // we want the order of these to be deterministic -> IndexMap
+
+        // path parameters, such as /users/{id}
+        let mut path_params: IndexMap<String, ParameterData> = IndexMap::new();
+        // query parameters, such as /users?role=admin
+        let mut query_params: IndexMap<String, ParameterData> = IndexMap::new();
+        // header parameters, such as X-MyHeader: Value
+        let mut header_params: IndexMap<String, ParameterData> = IndexMap::new();
+        // cookie parameters, which are passed in the Cookie header, such as Cookie: debug=0; csrftoken=BUSe35dohU3O1MZvDCU
+        let mut cookie_params: IndexMap<String, ParameterData> = IndexMap::new();
+
         for param in &route.params {
-            param_descriptions.insert(
-                param.clone().parameter_data().name.clone(),
-                param
-                    .clone()
-                    .parameter_data()
-                    .description
-                    .clone()
-                    .unwrap_or("XXXXX".to_string()),
-            );
-
-            // todo: required for query and path? or are there only query?
-            // also, header params..
-
             match param {
                 openapiv3::Parameter::Query {
                     parameter_data,
@@ -606,116 +613,99 @@ impl Generator {
                     style: _,
                     allow_empty_value: _,
                 } => {
-                    query_param_names.push(parameter_data.name.clone());
-                    qp_required.insert(parameter_data.name.clone(), parameter_data.required);
+                    query_params.insert(parameter_data.name.clone(), parameter_data.clone());
                 }
                 openapiv3::Parameter::Header {
                     parameter_data,
                     style: _,
                 } => {
-                    header_names.push(parameter_data.name.clone());
+                    header_params.insert(parameter_data.name.clone(), parameter_data.clone());
                 }
                 openapiv3::Parameter::Path {
                     parameter_data,
                     style: _,
                 } => {
-                    path_param_names.push(parameter_data.name.clone());
+                    path_params.insert(parameter_data.name.clone(), parameter_data.clone());
                 }
                 openapiv3::Parameter::Cookie {
-                    parameter_data: _,
+                    parameter_data,
                     style: _,
                 } => {
-                    todo!("not implemented")
+                    cookie_params.insert(parameter_data.name.clone(), parameter_data.clone());
                 }
             }
         }
 
-        let func_name = &route.backup_name;
-
-        let response_type = self
-            .type_name_replacements
-            .get(&route.response_schema)
-            .unwrap_or(&route.response_schema);
-
-        //     path parameters, such as /users/{id}
-        // query parameters, such as /users?role=admin
-        // header parameters, such as X-MyHeader: Value
-        // cookie parameters, which are passed in the Cookie header, such as Cookie: debug=0; csrftoken=BUSe35dohU3O1MZvDCU
-
-        route_output.push_str(&format!("/// ## {}\n", route.summary));
-        route_output.push_str(&format!(
-            "/// {}\n",
-            route.description.replace("\n", "\n/// ")
-        ));
-        // dont derive default. we don't want to miss any args when adjusting the subcommand args
-        // route_output.push_str("#[derive(Default)]\n");
-        route_output.push_str(&format!("pub struct {} {{\n", func_name));
-        if !path_param_names.is_empty() {
-            route_output.push_str(&format!("\t// path params: {:?} \n", path_param_names));
-            for path_param_name in &path_param_names {
-                if let Some(description) = param_descriptions.get(path_param_name)
-                    && !description.is_empty()
-                {
-                    route_output.push_str(&format!("\t/// {}\n", description));
-                }
-
-                route_output.push_str(&format!(
-                    "\tpub {}: String,\n",
-                    to_snake_case(&path_param_name)
-                ));
+        for path_param in &path_params {
+            if let Some(description) = &path_param.1.description
+                && !description.is_empty()
+            {
+                route_output.push_str(&format!("\t/// (path param) {}\n", description));
             }
+
+            // path params always required right?
+            route_output.push_str(&format!(
+                "\tpub {}: String,\n",
+                to_snake_case(&path_param.0)
+            ));
+
         }
-        if !query_param_names.is_empty() {
-            route_output.push_str(&format!("\t// query params: {:?} \n", query_param_names));
-            for query_param_name in &query_param_names {
-                if let Some(description) = param_descriptions.get(query_param_name)
+        for query_param in &query_params {
+                if let Some(description) = &query_param.1.description
                     && !description.is_empty()
                 {
-                    route_output.push_str(&format!("\t/// {}\n", description));
+                    route_output.push_str(&format!("\t/// (query param) {}\n", description));
                 }
 
-                if qp_required.get(query_param_name).is_some_and(|req| *req) {
+                if query_param.1.required {
                     route_output.push_str(&format!(
                         "\tpub {}: String,\n",
-                        to_snake_case(&query_param_name)
+                        to_snake_case(&query_param.0)
                     ));
                 } else {
                     route_output.push_str(&format!(
                         "\tpub {}: Option<String>,\n",
-                        to_snake_case(&query_param_name)
+                        to_snake_case(&query_param.0)
                     ));
                 }
             }
-        }
-        if !header_names.is_empty() {
-            route_output.push_str(&format!("\t// headers: {:?} \n", header_names));
-            for header_name in &header_names {
-                route_output.push_str(&format!("\tpub {}: String,\n", to_snake_case(&header_name)));
+        for header_param in header_params.clone() {
+            if let Some(description) = header_param.1.description
+                && !description.is_empty()
+            {
+                route_output.push_str(&format!("\t/// (header param) {}\n", description));
+            }
+
+            if header_param.1.required {
+                route_output.push_str(&format!(
+                    "\tpub {}: String,\n",
+                    to_snake_case(&header_param.0)
+                ));
+            } else {
+                route_output.push_str(&format!(
+                    "\tpub {}: Option<String>,\n",
+                    to_snake_case(&header_param.0)
+                ));
             }
         }
         route_output.push_str("}\n");
 
-        route_output.push_str(&format!("impl BirdRequest for {} {{\n", func_name));
+        route_output.push_str(&format!("impl {} for {} {{\n", self.request_protocol, func_name));
         route_output.push_str(&format!("\ttype ResponseType = {};\n", response_type));
         route_output.push_str(&format!(
             "\tconst METHOD: Method = Method::{};\n",
             route.method
         ));
 
-        // if res type is raw string, we need to decode differently
-        if response_type == "String" {
-            route_output.push_str("\tconst RETURNS_CSV: bool = true;\n");
-        }
-
-        let format_path_args_string = path_param_names
+        let format_path_args_string = path_params
             .iter()
-            .map(|param| format!("self.{}", to_snake_case(param)))
+            .map(|param| format!("self.{}", to_snake_case(param.0)))
             .collect::<Vec<String>>()
             .join(", ");
 
         // path()
         route_output.push_str(&format!("\tfn path(&self) -> String {{\n"));
-        if query_param_names.is_empty() {
+        if query_params.is_empty() {
             if format_path_args_string.is_empty() {
                 route_output.push_str(&format!("\t\t\"{}\".to_string()\n", format_path));
             } else {
@@ -736,8 +726,8 @@ impl Generator {
             route_output.push_str(&format!(
                 "\t\tlet mut query_params: Vec<String> = vec![];\n"
             ));
-            for param_name in query_param_names.iter() {
-                if qp_required.get(param_name).is_some_and(|req| *req) {
+            for (param_name, data) in query_params.iter() {
+                if data.required {
                     route_output.push_str(&format!(
                         "\t\tquery_params.push(format!(\"{}={{}}\", self.{}));\n",
                         param_name,
@@ -755,19 +745,27 @@ impl Generator {
         route_output.push_str("\t}\n");
 
         // headers (if any)
-        if !header_names.is_empty() {
+        if !header_params.is_empty() {
             route_output.push_str("\tfn additional_headers(&self) -> HeaderMap {\n");
             route_output.push_str("\t\tlet mut map = HeaderMap::new();\n");
-            for header_name in &header_names {
+            for (header_name, data) in header_params.clone().iter() {
                 route_output.push_str("\t\tif let (Ok(name), Ok(value)) = (\n");
                 route_output.push_str(&format!(
                     "\t\t\tHeaderName::from_bytes(\"{}\".as_bytes()),\n",
                     header_name
                 ));
-                route_output.push_str(&format!(
-                    "\t\t\tHeaderValue::from_str(&self.{})\n",
-                    to_snake_case(&header_name)
-                ));
+                if data.required {
+                    route_output.push_str(&format!(
+                        "\t\t\tHeaderValue::from_str(&self.{})\n",
+                        to_snake_case(&header_name)
+                    ));
+                } else {
+                    route_output.push_str(&format!(
+                        "\t\t\tHeaderValue::from_str(&self.{}.clone().unwrap())\n",
+                        to_snake_case(&header_name)
+                    ));
+                }
+
                 route_output.push_str("\t\t) {\n");
                 route_output.push_str("\t\t\tmap.insert(name, value);\n");
                 route_output.push_str("\t\t}\n");
@@ -839,16 +837,15 @@ impl Generator {
 
     pub fn generate_tests(&self) -> Result<String> {
         let mut code = "".to_string();
-
-        // todo: -> input
         code.push_str("#[cfg(test)]\n");
         code.push_str("mod tests {\n");
-        code.push_str("use log::info;\n");
-        code.push_str("use crate::generated::routes::*;\n");
-        code.push_str("use crate::bird_client::*;\n\n");
+
+        for line in self.tests_header.clone() {
+            code.push_str(&format!("{line}\n"));
+        }
 
         for route in &self.routes {
-            let test_output = &self.generate_test(route)?;
+            let test_output = &self.generate_test(route, self.test_params.clone(), self.client_name.clone())?;
             code.push_str(&test_output);
         }
 
@@ -856,88 +853,55 @@ impl Generator {
         Ok(code.to_string())
     }
 
-    pub fn generate_test(&self, route: &RouteModel) -> Result<String> {
-        let mut test_output = "".to_string();
-
+    pub fn generate_test(&self, route: &RouteModel, test_params: IndexMap<String, String>, client_name: String) -> Result<String> {
+        let param_values = test_params;
+        
+        let mut test_output = "\n".to_string();
         test_output.push_str("#[tokio::test]\n");
         test_output.push_str(&format!(
             "async fn test_{}() {{\n",
             to_snake_case(&route.backup_name)
         ));
-        // todo: move to input
-        test_output.push_str("\tlet client = BirdClient::new();\n");
-
-        // todo: move to input
-        let param_values: IndexMap<&str, &str> = IndexMap::from([
-            ("region_code", "CA-BC"),
-            ("parent_region_code", "CA"),
-            ("lat", "49.2827"),
-            ("lng", "-123.1207"),
-            ("species_code", "baleag"),
-            ("y", "2025"),
-            ("m", "10"),
-            ("d", "31"),
-            ("sub_id", "S272331312"),
-            ("region_type", "subnational1"),
-            ("species_grouping", "merlin"),
-            ("accept_language", "en"),
-            ("loc_id", "L99381"),
-            // my custom ones:
-            ("max_results", "50"),
-        ]);
+        test_output.push_str(&format!("\tlet client = {client_name}::new();\n"));
 
         // request model
         let func_name = &route.backup_name;
         test_output.push_str(&format!("\tlet req = {} {{\n", func_name));
-        for param in &route.params {
-            match param.clone() {
-                Parameter::Query {
-                    parameter_data,
-                    allow_reserved: _,
-                    style: _,
-                    allow_empty_value: _,
-                } => {
-                    // if !parameter_data.required {
-                    //     continue;
-                    // }
-                }
-                Parameter::Header {
-                    parameter_data: _,
-                    style: _,
-                } => {
-                    //todo
-                }
-                Parameter::Path {
-                    parameter_data: _,
-                    style: _,
-                } => {
-                    //todo
-                }
-                Parameter::Cookie {
-                    parameter_data: _,
-                    style: _,
-                } => {
-                    //todo
-                    continue;
-                }
-            }
 
+        for param in &route.params {
             let rust_name = to_snake_case(&param.clone().parameter_data().name);
-            let param_value = param_values.get(rust_name.as_str()).map_or("???", |v| v);
-            test_output.push_str(&format!(
-                "\t\t{}: \"{}\".to_string(),\n",
-                rust_name, param_value
-            ));
+            let param_value = param_values.get(rust_name.as_str());
+
+            if param.clone().parameter_data().required {
+                test_output.push_str(&format!(
+                    "\t\t{}: \"{}\".to_string(),\n",
+                    rust_name, param_value.map_or("???", |v| v)
+                ));
+            } else {
+                match param_value {
+                    Some(param_value) => {
+                        test_output.push_str(&format!(
+                            "\t\t{}: Some(\"{}\".to_string()),\n",
+                            rust_name, param_value
+                        ));
+                    }
+                    None => {
+                        test_output.push_str(&format!(
+                            "\t\t{}: None,\n",
+                            rust_name
+                        ))
+                    }
+                };
+            }
         }
-        test_output.push_str("\t\t..Default::default()\n");
         test_output.push_str(&format!("\t}};\n"));
 
         test_output.push_str("\tmatch client.do_request(&req).await {\n");
-        test_output.push_str("\t\tOk(_) => { info!(\"✅ {}\", req.path()); },\n");
+        test_output.push_str("\t\tOk(_) => { println!(\"✅ {}\", req.path()); },\n");
         test_output.push_str("\t\tErr(e) => { panic!(\"❌ {}: {}\", req.path(), e); }\n");
         test_output.push_str(&format!("\t}};\n"));
 
-        test_output.push_str("}\n\n");
+        test_output.push_str("}\n");
         Ok(test_output)
     }
 
