@@ -1,3 +1,4 @@
+use openapiv3::{Operation, Parameter, ReferenceOr};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -90,6 +91,75 @@ pub struct ResponseModel {
     pub content_type: String,
     pub schema: String,
     pub description: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RouteModel {
+    /// `/blah/wow/{ohMy}/{lookAtMe}`
+    pub path: String,
+    /// Replacement name in case `operation.operation_id.is_none()`
+    pub backup_name: String,
+    /// `GET`, etc
+    pub method: String,
+    /// all params: path, query, header, and cookie
+    pub params: Vec<openapiv3::Parameter>,
+    pub summary: String,
+    pub description: String,
+    pub response_schema: String,
+}
+
+impl RouteModel {
+    pub fn new(
+        path: String,
+        backup_name: String,
+        method: String,
+        response_schema: String,
+        op: &Operation,
+    ) -> RouteModel {
+        let mut params: Vec<Parameter> = vec![];
+        let mut format_path = "".to_string();
+        let mut in_param = false;
+        let mut current_param = "".to_string();
+        for ch in path.chars() {
+            match ch {
+                '{' => {
+                    in_param = true;
+                    current_param = "".to_string();
+                    format_path.push(ch);
+                }
+                '}' => {
+                    in_param = false;
+                    format_path.push(ch);
+                }
+                _ => {
+                    if in_param {
+                        current_param.push(ch);
+                    } else {
+                        format_path.push(ch);
+                    }
+                }
+            }
+        }
+
+        for param in op.parameters.clone() {
+            if let ReferenceOr::Item(param) = param {
+                params.push(param);
+            }
+        }
+
+        return RouteModel {
+            path: path.to_string(),
+            backup_name,
+            method,
+            params,
+            response_schema,
+            summary: op.summary.clone().unwrap_or("NO SUMMARY".to_string()),
+            description: op
+                .description
+                .clone()
+                .unwrap_or("NO DESCRIPTION".to_string()),
+        };
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
