@@ -143,8 +143,15 @@ pub struct Generator {
     pub requests: Vec<RequestModel>,
     pub responses: Vec<ResponseModel>,
     pub routes: Vec<RouteModel>,
+    pub generate_request_models: bool,
+    pub generate_response_models: bool,
     pub models_to_skip: Vec<String>,
     pub type_name_replacements: IndexMap<String, String>,
+    pub tests_header: Vec<String>, 
+    pub test_params: IndexMap<String, String>, 
+    pub routes_header: Vec<String>, 
+    pub client_name: String,
+    pub request_protocol: String,
 }
 
 impl Generator {
@@ -179,12 +186,16 @@ impl Generator {
             }
         }
 
-        for request in &self.requests {
-            models_code.push_str(&self.generate_request_model(&request)?);
+        if self.generate_request_models {
+            for request in &self.requests {
+                models_code.push_str(&self.generate_request_model(&request)?);
+            }
         }
 
-        for response in &self.responses {
-            models_code.push_str(&self.generate_response_model(&response)?);
+        if self.generate_response_models {
+            for response in &self.responses {
+                models_code.push_str(&self.generate_response_model(&response)?);
+            }
         }
 
         // Determine which imports are actually needed

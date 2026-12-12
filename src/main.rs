@@ -163,6 +163,8 @@ fn main() -> Result<()> {
         requests,
         responses,
         routes,
+        generate_request_models: args.generate_request_models,
+        generate_response_models: args.generate_response_models,
         models_to_skip,
         type_name_replacements,
         tests_header,
