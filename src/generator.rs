@@ -596,6 +596,7 @@ impl Generator {
             .get(&route.response_schema)
             .unwrap_or(&route.response_schema);
 
+        route_output.push_str(&format!("/// # `{}`\n", route.path));
         route_output.push_str(&format!("/// ## {}\n", route.summary));
         route_output.push_str(&format!(
             "/// {}\n",
